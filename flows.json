@@ -97,7 +97,10 @@
             "a7e91861334c2f3c",
             "b5364a44ccea95f0",
             "9cf2faedd5b2daed",
-            "6225f03ff6dc9b53"
+            "6225f03ff6dc9b53",
+            "3f305ee55626fa5c",
+            "6063149e70e872cc",
+            "2fe789c2953ad509"
         ],
         "x": 84,
         "y": 399,
@@ -798,7 +801,8 @@
         "links": [
             "4d90b065c71c0bf8",
             "9301624a5887cd8e",
-            "6326830faa9d7246"
+            "6326830faa9d7246",
+            "2fe789c2953ad509"
         ],
         "x": 125,
         "y": 500,
@@ -1092,9 +1096,60 @@
         "y": 440,
         "wires": [
             [
-                "9cf2faedd5b2daed"
+                "9cf2faedd5b2daed",
+                "6063149e70e872cc"
             ]
         ]
+    },
+    {
+        "id": "3f305ee55626fa5c",
+        "type": "link in",
+        "z": "4c2feff02c9aebaa",
+        "name": "common - boot - announce",
+        "links": [],
+        "x": 125,
+        "y": 500,
+        "wires": [
+            [
+                "6063149e70e872cc"
+            ]
+        ],
+        "g": "30a9ab79a8733dca"
+    },
+    {
+        "id": "6063149e70e872cc",
+        "type": "function",
+        "z": "4c2feff02c9aebaa",
+        "name": "boot",
+        "func": "// Startup announcement: <topic> / data / boot / <source> = 1 while the startup pile is sent, then 0\n// (DKNR Domotic does not let repeated values and remote buttons of a starting source trigger scenes)\n// - start: MQTT settings applied (Node-RED start, MQTT form saved) or msg.payload = 'start'\n// - end: msg.payload = 'done' (startup pile sent, 5 s later to let the queues empty),\n//   or at the latest MAX after the start\nconst SOURCE = 'zendure';\nconst MAX = 60000;\nconst GRACE = 5000;\n\nfunction publish(value) {\n    const mqtt = global.get('mqtt', 'default') || {};\n    if (!mqtt.enabled || typeof mqtt.topic !== 'string' || mqtt.topic === '') {\n\n        return;\n    }\n    node.send({\n        'topic': [mqtt.topic, 'data', 'boot', SOURCE].join('/'),\n        'payload': value,\n        'qos': 0,\n        'retain': false\n    });\n    node.status({ 'fill': value ? 'yellow' : 'green', 'shape': 'dot', 'text': value ? 'démarrage' : 'démarré' });\n}\n\nfunction end(delay) {\n    let state = context.get('boot', 'memoryOnly') || {};\n    clearTimeout(state.timer);\n    state.timer = setTimeout(() => {\n        let s = context.get('boot', 'memoryOnly') || {};\n        s.on = false;\n        context.set('boot', s, 'memoryOnly');\n        publish(0);\n    }, delay);\n    context.set('boot', state, 'memoryOnly');\n}\n\nlet state = context.get('boot', 'memoryOnly') || {};\n\nif (msg.payload === 'done') {\n    if (state.on === true) {\n        end(GRACE);\n    }\n\n    return null;\n}\n\nstate.on = true;\ncontext.set('boot', state, 'memoryOnly');\n// after the MQTT settings, let the connection open first\nsetTimeout(() => publish(1), msg.payload === 'start' ? 0 : 3000);\nend(MAX);\n\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 445,
+        "y": 500,
+        "wires": [
+            [
+                "2fe789c2953ad509"
+            ]
+        ],
+        "g": "30a9ab79a8733dca"
+    },
+    {
+        "id": "2fe789c2953ad509",
+        "type": "link out",
+        "z": "4c2feff02c9aebaa",
+        "name": "common - boot - mqtt",
+        "mode": "link",
+        "links": [
+            "6bfb1868b6a98f04"
+        ],
+        "x": 645,
+        "y": 500,
+        "wires": [],
+        "g": "30a9ab79a8733dca"
     },
     {
         "id": "9cf2faedd5b2daed",
